@@ -89,6 +89,8 @@ def play(state, world, foes0, keys, use, phys, strength, work, jump_at, hold, ju
     static_hits = {}
     put, dug, hits_on, puts_at, swap = {}, set(), {}, [], {}       # put: cell -> the tile set there
     ropes = set()                                          # ropes set in this play (rule «rope»)
+    walls = {}                                             # cell -> the back wall set there (rule «wall»)
+    wall_at = lambda x, y: walls.get((x, y)) or world.wall(x, y)
     # rule «hook» (gym, Oct 20): the hook flies at 11 px a tick; once latched it pulls the character at 11 px a tick
     # to rest against the wall, its centre at the hook's height; a jump during the pull lets go with no lift, the
     # pull's speed carrying on; a jump from rest lets go with half a jump (8 ticks of push, 61 px)
@@ -394,6 +396,14 @@ def play(state, world, foes0, keys, use, phys, strength, work, jump_at, hold, ju
                     if cell != want:
                         swap[want] = cell                  # the way's cell, done as this one
                     ready = t + Hd.use_ticks(item, phys.get("tile_speed", 1.0))
+            elif kind == "wall":
+                cells = use[3] if isinstance(use[3][0], tuple) else (use[3],)
+                cell = next((c for c in cells if c not in walls), None)
+                if cell is not None and Hd.can_place_wall(cell, body, phys, item, lambda x, y: world.tile(x, y, put, dug),
+                                                          wall_at) is None:
+                    walls[cell] = item["place_wall"]
+                    puts_at.append((t, cell))
+                    ready = t + Hd.use_ticks(item, phys.get("tile_speed", 1.0))
             elif kind == "dig":
                 cell = use[3]
                 tt = world.tile(*cell, put, dug)
@@ -595,7 +605,7 @@ def play(state, world, foes0, keys, use, phys, strength, work, jump_at, hold, ju
                     taken += 2
         elif not solid(*head):
             breath = min(200, breath + 3)
-        done = stop(b, put, dug, ropes)
+        done = stop(b, put, dug, ropes, walls)
         if t % 3 == 0 or done:
             path.append((round(cx), round(cy)))
         if done or taken >= sb["life"] + healed:
@@ -634,7 +644,7 @@ def play(state, world, foes0, keys, use, phys, strength, work, jump_at, hold, ju
     if unknown_ticks:
         hit_events.append({"tick": unknown_first, "kind": "attack_area_unknown", "damage": 0,
                            "uncovered_ticks": unknown_ticks, "projectiles": sorted(unknown_ids)})
-    result = {"body": b, "enemies": foes, "put": put, "dug": dug, "ropes": ropes, "hits_on": hits_on,
+    result = {"body": b, "enemies": foes, "put": put, "dug": dug, "ropes": ropes, "walls": walls, "hits_on": hits_on,
             "damage": taken + area_risk, "healed": healed, "dealt": dealt, "hits": hits, "hit_events": hit_events,
             "shots": sum(ammo_used.values()), "fired": shots_fired, "contacts": contacts,
             "path": path, "aim": aim, "stabs_at": stabs_at, "puts_at": puts_at, "swap": swap, "ticks": t,

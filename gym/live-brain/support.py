@@ -25,6 +25,13 @@ def tile(state, at):
     return cells["tile"][r][c] if 0 <= c < cells["w"] and 0 <= r < cells["h"] else -2
 
 
+def wall(state, at):
+    cells = state["cells"]
+    x, y = at
+    c, r = x - cells["x0"], y - cells["y0"]
+    return cells["wall"][r][c] if 0 <= c < cells["w"] and 0 <= r < cells["h"] else -2
+
+
 def arrived(state, bounds):
     b = state["body"]
     x, y = int(b["x"] // 16), int((b["y"] + b["h"] - 1) // 16)

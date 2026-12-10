@@ -13,6 +13,8 @@ def draw(goal, state, plan, decision, episode):
         boxes.append([x, y, x1 - x + 1, y1 - y + 1, "#ffd166"])
     for x, y, _ in goal.get("cells", ()):
         marks.append([x, y, "#ffd16680"])
+    for x, y, _ in goal.get("walls", ()):
+        marks.append([x, y, "#c9a46e60"])
     if plan:
         route = plan.way_from(plan.node_of(state["body"]))
         if route:

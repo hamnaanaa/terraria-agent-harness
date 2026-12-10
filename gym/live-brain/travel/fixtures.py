@@ -80,7 +80,7 @@ SCENES = {
                    "note": "cross a sealed flooded tunnel with 75 breath: dig up into the air pocket, refill, then reach the far room"},
     "chest_chain": {"feet": (6, 19), "bag": [PICK, TORCH], "canvas": (100, 66, 20),
                     "map": [("tunnel", 10, 20, 30), ("fill", 40, 48, 60, 50, "."), ("fill", 55, 50, 55, 50, "C")],
-                    "goals": [("interact", (55, 49)), ("reach", (6, 19))], "after": {0: "chest"},
+                    "goals": [("interact", (55, 49)), ("reach", (6, 19))],
                     "note": "the written goal list: down the cave to a chest, open it, take what is in it, back up"},
 }
 

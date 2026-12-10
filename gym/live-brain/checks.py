@@ -425,6 +425,60 @@ def material_choice_check():
     assert len(uses) == 1 and uses[0][1] == ore
 
 
+def wall_rule_check():
+    """Rule «wall», the cases measured in the Gym with a Wood Wall (Dec 9)."""
+    from rules import hands
+    phys = {"range_x": 5, "range_y": 4}
+    body_box = {"x": 30 * 16 + 6, "y": 56 * 16 - 10, "w": 20, "h": 42}
+    item = {"place_wall": 4, "tile_boost": 0}
+    def placed(cell, tiles=(), walls=()):
+        tile = lambda x, y: 0 if (x, y) in tiles or y >= 60 else -1
+        wall = lambda x, y: 16 if (x, y) in walls else 0
+        return hands.can_place_wall(cell, body_box, phys, item, tile, wall) is None
+    assert not placed((33, 54))                                     # open air
+    assert placed((33, 54), tiles={(34, 54)})                       # beside a block
+    assert placed((33, 54), walls={(34, 54)})                       # beside a wall
+    assert not placed((33, 54), tiles={(33, 54)})                   # behind a lone block
+    assert placed((33, 54), tiles={(33, 54), (34, 54)})             # behind a block with a block beside it
+    assert not placed((33, 54), walls={(33, 54)})                   # over a wall
+    assert not placed((33, 54), tiles={(34, 53)})                   # a diagonal block only
+    assert placed((33, 59))                                         # above the floor
+    assert placed((31, 57), tiles={(31, 56)})                       # behind the body
+    assert placed((35, 59)) and not placed((36, 59))                # reach: 5 columns placed, 6 refused (Gym)
+
+
+def wall_goal_check():
+    s, m = observation(), Map()
+    s["physics"].update(range_x=5, range_y=4)
+    m.update(s["cells"])
+    goal = {"kind": "change", "walls": [[3, 8, 4], [3, 7, 4]], "limit_ticks": 60}
+    assert goals.wrong_cells(goal, m) == [] and len(goals.wrong_walls(goal, m)) == 2
+    assert goals.measure(goal, s, m, 0)["remaining"] == 2
+    forecast = {"body": s["body"], "put": {}, "dug": set(), "ropes": set(), "walls": {(3, 8): 4}}
+    assert goals.measure(goal, s, m, 0, forecast=forecast)["remaining"] == 1
+    # The row above the floor is held by it; the row above that waits for the first wall.
+    s["bag"] = [{"slot": 0, "id": 1, "name": "Wood Wall", "stack": 10, "place_tile": -1, "place_wall": 4,
+                 "block_tile": False, "tile_boost": 0, "use_time": 7, "pick": 0, "axe": 0, "heal": 0, "hook": False}]
+    uses = list(fast.wall_uses(goals.wrong_walls(goal, m), m, s["bag"], s["body"]))
+    assert [use[3] for use in uses] == [(3, 8)]
+    # The forecast sets it for a body standing in reach, as the game did (quarry observation's body and physics).
+    source = json.loads((ROOT / "gym/episodes/quarry/observation.json").read_text())
+    b = dict(source["body"], x=80, y=102, vx=0, vy=0, ground=True, jump=0, released=True, jump_down=False,
+             item_animation=0, item_time=0)
+    sample = dict(source, body=b, enemies=[], shots=[], bag=s["bag"])
+    result = play(sample, m, [], (), uses[0], source["physics"], source["strength"], {}, 0, 15, 16, lambda *_: False)
+    assert result["walls"] == {(3, 8): 4} and result["puts_at"][0][1] == (3, 8)
+    assert fast.script(((), 0, 15, 16), uses[0], result)[0]["aim_cell"] == (3, 8)
+    # Failure facts name the missing item, or the missing support for the top row.
+    reasons = {tuple(b["cell"]): b["reason"] for b in goals.blockers(goal, dict(s, bag=[]), m)}
+    assert reasons == {(3, 8): "no carried item places the requested wall", (3, 7): "no carried item places the requested wall"}
+    reasons = {tuple(b["cell"]): b["reason"] for b in goals.blockers(goal, s, m)}
+    assert reasons == {(3, 7): "nothing holds it: no tile or wall on any of its four sides"}
+    world = Map(); world.update(dict(s["cells"], wall=[[4 if (c, r) in ((3, 8), (3, 7)) else 0 for c in range(30)]
+                                                       for r in range(12)]))
+    assert goals.check(goal, s, world, 0, s["tick"]) == ("done", "observed goal satisfied")
+
+
 def handoff_check():
     s, m = observation(), Map()
     m.update(s["cells"])
@@ -1557,7 +1611,8 @@ if __name__ == "__main__":
     checks = [map_check, exploration_route_check, platform_support_order_check, exploration_no_reveal_check,
               cell_mining_permission_check, quantity_shortfall_check, quantity_total_check, excavation_route_check,
               goal_check, failure_explanation_check, route_check, quarry_route_check, route_progress_check, pillar_reach_check,
-              forecast_floor_check, air_budget_check, candidate_check, material_choice_check, handoff_check,
+              forecast_floor_check, air_budget_check, candidate_check, material_choice_check, wall_rule_check,
+              wall_goal_check, handoff_check,
               projectile_handoff_check, attack_shape_check, attack_shape_handoff_check, firing_duration_check,
               protection_counter_check, clearance_reuse_check, attack_patch_check, spacing_path_check, enemy_observation_check,
               friendly_projectile_check, knockback_check, combat_forecast_check, movement_reuse_check,

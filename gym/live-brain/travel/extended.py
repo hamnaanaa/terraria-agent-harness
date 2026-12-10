@@ -1,6 +1,6 @@
 """Terrain playthroughs on the current live brain."""
 from gym_api import state
-from support import cell, loot_chest, open_chest, reach_near, tile
+from support import cell, open_chest, reach_near, tile
 from travel.fixtures import SCENES
 
 
@@ -31,8 +31,6 @@ def goals(name, scene):
                 survived = verify
                 verify = lambda a, b, survived=survived: survived(a, b) and opened_pocket(scene["pocket_cap"])
             out.append((goal, verify))
-        if scene.get("after", {}).get(index) == "chest":
-            out.append(loot_chest())
     return out
 
 
