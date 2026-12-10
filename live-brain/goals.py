@@ -33,7 +33,13 @@ def cells_in(area):
 
 
 def wrong_cells(goal, world, put=(), dug=()):
-    return [(x, y, tile) for x, y, tile in goal["cells"] if world.tile(x, y, put, dug) != tile]
+    return [(x, y, tile) for x, y, tile in goal.get("cells", ()) if world.tile(x, y, put, dug) != tile]
+
+
+def wrong_walls(goal, world, walls=None):
+    """The requested back walls not yet standing; walls: cell -> the wall a forecast placed there."""
+    walls = walls or {}
+    return [(x, y, wall) for x, y, wall in goal.get("walls", ()) if walls.get((x, y), world.wall(x, y)) != wall]
 
 
 def target_kills(state, goal):
@@ -62,7 +68,8 @@ def measure(goal, state, world, baseline, estimate=None, forecast=None):
         put = dict(forecast["put"]) if forecast else {}
         if forecast:
             put.update((cell, 213) for cell in forecast["ropes"])
-        remaining = len(wrong_cells(goal, world, put, forecast["dug"] if forecast else ()))
+        remaining = (len(wrong_cells(goal, world, put, forecast["dug"] if forecast else ())) +
+                     len(wrong_walls(goal, world, forecast.get("walls") if forecast else None)))
     elif k == "quantity":
         # The bag alone establishes pickup. Forecasts price approaching a drop.
         remaining = max(0, goal["count"] + baseline - quantity(state, goal["item"]))
@@ -149,6 +156,17 @@ def blockers(goal, state, world):
                 reasons = hands.placement_reasons((x, y), state["body"], state["physics"], item,
                                                   empty_cut, world.wall, possible_support)
             found.extend({"cell": [x, y], "reason": why, "source": "placement_rule"} for why in reasons)
+        for x, y, wall in wrong_walls(goal, world):
+            if world.raw_tile(x, y) == -2:
+                continue
+            item = next((i for i in state["bag"] if i.get("place_wall") == wall), None)
+            if item is None:
+                reasons = ["no carried item places the requested wall"]
+            else:
+                # Unknown neighbors cannot establish that support is missing.
+                tile = lambda a, b: 0 if world.raw_tile(a, b) == -2 else world.raw_tile(a, b)
+                reasons = list(hands.wall_reasons((x, y), state["body"], state["physics"], item, tile, world.wall))
+            found.extend({"cell": [x, y], "reason": why, "source": "wall_rule"} for why in reasons)
     elif goal["kind"] == "interact" and goal["operation"] == "door" and goal["tile"] == "OpenDoor":
         x, y = goal["cell"]
         if world.names.get(world.raw_tile(x, y)) != "ClosedDoor":

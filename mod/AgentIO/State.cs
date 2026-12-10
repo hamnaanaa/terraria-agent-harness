@@ -243,7 +243,7 @@ namespace AgentIO
 		{
 			["slot"] = slot, ["id"] = it.type, ["name"] = it.Name, ["stack"] = it.stack, ["value"] = it.value,
 			["use_time"] = it.useTime, ["use_anim"] = it.useAnimation, ["use_style"] = it.useStyle,
-			["place_tile"] = it.createTile, ["tile_boost"] = it.tileBoost,
+			["place_tile"] = it.createTile, ["place_wall"] = it.createWall, ["tile_boost"] = it.tileBoost,
 			// a building block, by the game's own tables: the tile it places is solid and one cell (not a furnace, a
 			// torch, a platform or a chest: the fast brain took a furnace for its blocks, Oct 26)
 			["block_tile"] = it.createTile >= 0 && Main.tileSolid[it.createTile] && !Main.tileSolidTop[it.createTile] &&

@@ -47,7 +47,7 @@ def destination(goal, state, world):
         target = goal.get("cell") or [(area[0] + area[2]) // 2, (area[1] + area[3]) // 2]
         return tuple(target), area, False
     if kind == "change":
-        wrong = goals.wrong_cells(goal, world)
+        wrong = goals.wrong_cells(goal, world) + goals.wrong_walls(goal, world)
         target = min(wrong, key=lambda c: (c[0] - x) ** 2 + (c[1] - y) ** 2)
         return target[:2], None, True
     if kind == "search":
@@ -188,7 +188,8 @@ class Loop:
                         target, area, approach = destination(goal, state, self.world)
                         bag, kit = fast.items_for(state, goal)
                         if approach and goal["kind"] == "change":
-                            uses = fast.tile_uses(goals.wrong_cells(goal, self.world), self.world, bag)
+                            uses = [*fast.tile_uses(goals.wrong_cells(goal, self.world), self.world, bag),
+                                    *fast.wall_uses(goals.wrong_walls(goal, self.world), self.world, bag, state["body"])]
                             kit["target_boost"] = max((use[1].get("tile_boost", 0) for use in uses
                                                        if use[3] == target), default=0)
                         phys = dict(state["physics"], defense=state["body"]["defense"])

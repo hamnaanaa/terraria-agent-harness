@@ -65,6 +65,28 @@ def placement_reasons(cell, body, phys, item, tile, wall, holds=None):
         yield "nothing holds it: no tile beside it that holds a block, no wall behind it"
 
 
+def can_place_wall(cell, body, phys, item, tile, wall):
+    """Rule «wall»: the cell has no wall yet (placing does not replace one), it is in reach like a block, and a tile
+    or a wall stands on one of its four sides. A diagonal block, the cell's own tile and the body in front of it do
+    not matter. tile(x, y) -> the tile type or -1, wall(x, y) -> the wall type or 0. Returns None when it can, else
+    why not. Measured in the Gym with a Wood Wall, Dec 9: placed beside a block, beside a wall, above the floor,
+    behind a block with a block beside it and behind the body; refused in open air, with a diagonal block only,
+    behind a lone block and over a Dirt Wall; five columns right of the body placed, six refused. Gym test:
+    wall_rules."""
+    return next(wall_reasons(cell, body, phys, item, tile, wall), None)
+
+
+def wall_reasons(cell, body, phys, item, tile, wall):
+    """The same wall constraints, including all current reasons when explaining a failure."""
+    x, y = cell
+    if wall(x, y):
+        yield "a wall already stands there"
+    if not in_reach(body, cell, phys, item.get("tile_boost", 0)):
+        yield "out of reach"
+    if not any(tile(a, b) >= 0 or wall(a, b) for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))):
+        yield "nothing holds it: no tile or wall on any of its four sides"
+
+
 def use_ticks(item, speed=1.0):
     """Rule «use»: with the use key held, the item works on the first tick and then every use_time ticks times the
     gear's factor, rounded down: the body's pick_speed for a pickaxe (a Mining Potion makes it 0.75: copper's 15

@@ -54,12 +54,15 @@ def validate(plan):
         if kind == "reach":
             coordinates("area", 4) if "area" in goal else coordinates("cell", 2)
         elif kind == "change":
-            cells = goal.get("cells")
-            if not isinstance(cells, list) or not cells:
-                raise ValueError("change needs cells")
+            cells, walls = goal.get("cells", []), goal.get("walls", [])
+            if not isinstance(cells, list) or not isinstance(walls, list) or not (cells or walls):
+                raise ValueError("change needs cells, walls or both")
             for cell in cells:
                 if not isinstance(cell, list) or len(cell) != 3 or any(type(n) is not int for n in cell) or cell[2] < -1:
                     raise ValueError("change cells must be [x, y, tile], with -1 for removal")
+            for wall in walls:
+                if not isinstance(wall, list) or len(wall) != 3 or any(type(n) is not int for n in wall) or wall[2] < 1:
+                    raise ValueError("change walls must be [x, y, wall], a wall ID from an item's place_wall")
         elif kind in ("quantity", "defeat"):
             text("item" if kind == "quantity" else "enemy")
             number("count", 1 if kind == "defeat" else None)

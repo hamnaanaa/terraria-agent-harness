@@ -12,8 +12,11 @@ def title(goal):
     if kind == "reach":
         return "Go to " + str(goal.get("cell", goal.get("area")))
     if kind == "change":
-        remove = sum(tile == -1 for _, _, tile in goal["cells"])
-        return f"Change {len(goal['cells'])} tiles ({remove} to mine)"
+        cells, walls = goal.get("cells", ()), goal.get("walls", ())
+        remove = sum(tile == -1 for _, _, tile in cells)
+        if not cells:
+            return f"Place {len(walls)} walls"
+        return f"Change {len(cells)} tiles ({remove} to mine)" + (f" and {len(walls)} walls" if walls else "")
     if kind == "quantity":
         return f"Collect {goal['count']} {goal['item']}"
     if kind == "defeat":

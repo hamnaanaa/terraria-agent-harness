@@ -62,6 +62,17 @@ def tile_uses(cells, world, bag):
             yield from (("put", i, None, cell) for i in bag if i["place_tile"] == tile)
 
 
+def wall_uses(walls, world, bag, start):
+    """Requested back walls that a carried item can set now: no wall there yet and a tile or wall beside it (rule
+    «wall»), nearest first. A wall set beside the last one is offered at the next decision."""
+    held = lambda x, y: any(world.raw_tile(a, b) >= 0 or world.wall(a, b)
+                            for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
+    cx, cy = (start["x"] + start["w"] / 2) / 16, (start["y"] + start["h"] / 2) / 16
+    for c, r, wall in sorted(walls, key=lambda w: (w[0] + 0.5 - cx) ** 2 + (w[1] + 0.5 - cy) ** 2):
+        if not world.wall(c, r) and held(c, r):
+            yield from (("wall", i, None, (c, r)) for i in bag if i.get("place_wall") == wall)
+
+
 def candidates(state, world, goal, plan, work, bag):
     keys = [(), ("left",), ("right",)]
     x, x1, top, feet = body.cells_of(state["body"])
@@ -72,7 +83,8 @@ def candidates(state, world, goal, plan, work, bag):
         keys += [("down",), ("left", "down"), ("right", "down")]
 
     wrong = goals.wrong_cells(goal, world) if goal["kind"] == "change" else ()
-    hand = [None, *tile_uses(wrong, world, bag)]
+    wrong_walls = goals.wrong_walls(goal, world) if goal["kind"] == "change" else ()
+    hand = [None, *tile_uses(wrong, world, bag), *wall_uses(wrong_walls, world, bag, state["body"])]
 
     pick = max((i for i in bag if i["pick"]), key=lambda i: (i["pick"], -i["use_time"]), default=None)
     if pick:
@@ -127,7 +139,7 @@ def candidates(state, world, goal, plan, work, bag):
     if state["physics"].get("wing_time_max", 0) and not state["body"]["wet"]:
         moves += [(k + ("jump",), 0, HORIZON, HORIZON) for k in keys[:3]]
     short_steps = [(k, 0, duration, JUMP_HOLD) for duration in (8, 15) for k in keys[1:3]]
-    if wrong:
+    if wrong or wrong_walls:
         # Try short steps with the tool before committing to a full run past the work.
         moves[1:1] = short_steps
     elif foes:
@@ -306,7 +318,7 @@ def script(move, use, result, *, torch=False, idle_slot=None):
         if kind == "put" and isinstance(target[0], tuple):
             placements = result["puts_at"]
             hand["aim_cell"] = placements[0][1]
-        elif kind in ("put", "dig", "rope", "hook", "open"):
+        elif kind in ("put", "wall", "dig", "rope", "hook", "open"):
             hand["aim_cell"] = result["swap"].get(target, target)
         elif result["aim"]:
             hand["aim"] = result["aim"]
@@ -440,7 +452,7 @@ def decide(state, world, goal, baseline, plan, target, timing, deadline, continu
     forecasts, movement = [], {}
     with timing.span("motion.predict"):
         motion_paths = motion.paths(state, foes, world, HORIZON, movement)
-    def stop(b, put, dug, ropes):
+    def stop(b, put, dug, ropes, walls=None):
         if move_plan and move_plan.dry:
             x, _, _, y = body.cells_of(b)
             return (pathfinder.can_breathe(world, b, put, dug) and not b["wet"]
@@ -448,7 +460,8 @@ def decide(state, world, goal, baseline, plan, target, timing, deadline, continu
         if goal["kind"] == "reach":
             return goals.at_place(goal, b)
         if goal["kind"] == "change":
-            return not goals.wrong_cells(goal, world, put | dict.fromkeys(ropes, 213), dug)
+            return (not goals.wrong_cells(goal, world, put | dict.fromkeys(ropes, 213), dug) and
+                    not goals.wrong_walls(goal, world, walls))
         return False
 
     with timing.span("fast.predict"):
@@ -478,6 +491,8 @@ def decide(state, world, goal, baseline, plan, target, timing, deadline, continu
             if use and use[0] == "dig" and not result["hits_on"]:
                 continue
             if use and use[0] in ("put", "rope") and not (result["put"] or result["ropes"]):
+                continue
+            if use and use[0] == "wall" and not result["walls"]:
                 continue
             if use and use[0] == "potion" and not result["healed"]:
                 continue
@@ -634,7 +649,8 @@ def decide(state, world, goal, baseline, plan, target, timing, deadline, continu
                 "damage": result["damage"], "healing": result["healed"], "dealt": result["dealt"],
                 "hit_events": result["hit_events"],
                 "unknown_landing": result["unknown_landing"],
-                "put": list(result["put"].items()), "dug": sorted(result["dug"]), "ammo": result["shots"],
+                "put": list(result["put"].items()), "walls": list(result["walls"].items()),
+                "dug": sorted(result["dug"]), "ammo": result["shots"],
                 "ticks": result["ticks"], "breath": result["body"]["breath"],
                 "pressure": result.get("pressure"), "healing_value": result.get("healing_value"),
                 "resume_tick": result.get("resume_at"),

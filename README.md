@@ -6,7 +6,7 @@ This repo contains the pieces of a Terraria agent harness for real-time play and
 
 - [AgentIO](mod/AgentIO), the tModLoader mod that reads game state and sends controls to Terraria.
 - **Agent harness**. The [live brain](live-brain) handles real-time play by mapping terrain, finding routes, and simulating moves. The [slow brain](slow-brain) plans ahead and chooses the next goal.
-- [Gym](gym/live-brain), 70 numbered scenarios that check what the agent does in the game.
+- [Gym](gym/live-brain), 72 numbered scenarios that check what the agent does in the game.
 
 ![Terraria combat with the agent’s predicted moves drawn in the game](assets/gameplay.gif)
 
@@ -16,7 +16,7 @@ This repo contains the pieces of a Terraria agent harness for real-time play and
 
 ## What’s here today
 
-The live brain can travel, mine, build, collect items, fight, craft and interact with doors and chests. The Gym includes 70 numbered scenarios, nine episodes copied from real play, and separate enemy and weapon tests. Runs record the state, candidate moves, chosen inputs and timings.
+The live brain can travel, mine, build with blocks and back walls, collect items, fight, craft and interact with doors and chests. The Gym includes 72 numbered scenarios, nine episodes copied from real play, and separate enemy and weapon tests. Runs record the state, candidate moves, chosen inputs and timings.
 
 This live brain has won prepared fights against the Eye of Cthulhu, Wall of Flesh and nighttime Empress of Light. We supplied the gear, arenas and goals for those fights. The [slow-brain instructions](slow-brain) let a fresh coding-assistant subagent choose goals from the actual game state and feed them to the live brain.
 
@@ -47,9 +47,9 @@ python3 gym/combat/weapons.py
 python3 gym/combat/observed_motion.py
 ```
 
-`regular` selects cases 1–12, `extended` selects 13–70, and `all` selects those 70 cases. `recorded` runs the [episodes copied from real playthroughs](gym/episodes). You can also pass names such as `ammo_fallback`. `--watch` displays the case number and result in the game. `--no-overlay` suppresses drawings. Each run writes its summary and per-case JSONL logs to `runs/`. The component checks in `checks.py` run without the game. Add `--gym` to also check command scheduling and cancellation against AgentIO in Gym.
+`regular` selects cases 1–12, `extended` selects 13–72, and `all` selects those 72 cases. `recorded` runs the [episodes copied from real playthroughs](gym/episodes). You can also pass names such as `ammo_fallback`. `--watch` displays the case number and result in the game. `--no-overlay` suppresses drawings. Each run writes its summary and per-case JSONL logs to `runs/`. The component checks in `checks.py` run without the game. Add `--gym` to also check command scheduling and cancellation against AgentIO in Gym.
 
-The [combat Gym](gym/combat) covers 18 common-enemy cases and 29 weapon cases, with individual case selection and optional recording. It also contains the collector used to compare scripted inputs with the live brain. These suites run separately from the 70 numbered scenarios.
+The [combat Gym](gym/combat) covers 18 common-enemy cases and 29 weapon cases, with individual case selection and optional recording. It also contains the collector used to compare scripted inputs with the live brain. These suites run separately from the 72 numbered scenarios.
 
 The loop plans replacement inputs 15 game ticks ahead, about 250 ms when the game runs at 60 ticks per second. It measures each step and shares repeated movement predictions within that round. AgentIO checks the actual game tick before accepting an input script.
 

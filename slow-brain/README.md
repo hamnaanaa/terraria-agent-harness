@@ -71,7 +71,7 @@ These are the supported formats. The coordinates, items and quantities illustrat
 | Kind | Example | Completion |
 |---|---|---|
 | Reach | `{"kind":"reach","area":[100,200,105,203],"limit_ticks":900}` | The player's feet are in the area, standing on support. `cell:[x,y]` selects an exact position. `ground:false` permits airborne arrival. |
-| Change terrain | `{"kind":"change","cells":[[110,202,-1],[111,203,0]],"limit_ticks":900}` | All requested tiles match. `-1` means remove a tile; nonnegative values are tile IDs to place. |
+| Change terrain | `{"kind":"change","cells":[[110,202,-1],[111,203,0]],"walls":[[112,202,4]],"limit_ticks":900}` | All requested tiles and back walls match. In `cells`, `-1` means remove a tile; nonnegative values are tile IDs to place. `walls` lists back walls to place as wall IDs; either list can be omitted. |
 | Item quantity | `{"kind":"quantity","item":"Iron Ore","count":20,"limit_ticks":900}` | At least 20 are in the bag. `count` is a fixed inventory total by default. |
 | Defeat | `{"kind":"defeat","enemy":"Blue Slime","count":1,"limit_ticks":900}` | The observed kill count increases by the requested number. Use the enemy name from state. |
 | Interact | `{"kind":"interact","operation":"craft","item":"Work Bench","count":1,"limit_ticks":300}` | The crafted quantity appears in inventory. Other interactions are below. |
@@ -95,6 +95,8 @@ Use fixed inventory totals in queued plans. If you have 19 wood and want 20 addi
 For incidental construction, the live brain uses the game's item `value` as its default material preference. A costlier option stays available when its stock, reach or placement speed adds a capability. An explicit terrain goal still uses the requested tile. A goal can supply `preserve`, such as `{"Wood":1}`, to prefer saving a material needed later; omitted materials have preference 0. This is a preference rather than a ban. Price alone does not express an item's usefulness to the plan.
 
 A quantity task picks up available drops. If the requested total is still short after no matching drops remain, it fails with the observed quantity, such as `19/20 Wood collected; no matching drops remain`. Plan another source or harvesting task for the shortfall.
+
+Back walls come from wall items: each bag entry's `place_wall` is the wall ID it places (`-1` for other items), and a map cell's `wall` is the wall standing there now. The game places a wall only where no wall stands yet, within the same reach as a block, and with a tile or another wall on one of its four sides, so a wall patch grows out from the floor, a frame or an existing wall. A wall can stand behind a block. Placing does not replace an existing wall, and removing walls is not supported yet.
 
 For furniture such as a Work Bench or Campfire, `POST /fits {"item":"Work Bench","r":12}` returns nearby coordinates accepted by the game's placement check, including the object's footprint and anchors. Use those coordinates when planning a placement. The ordinary single-block rule does not validate a furniture object's full shape.
 
